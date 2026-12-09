@@ -6,91 +6,22 @@
   <title>For You</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Indie+Flower&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      width: 100vw;
-      height: 100vh;
+    html, body {
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: #000000;
       font-family: 'Caveat', cursive;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       touch-action: none;
       user-select: none;
     }
-    canvas { display: block; width: 100%; height: 100%; }
-
-    .screen {
-      position: fixed;
-      inset: 0;
-      background: radial-gradient(circle at center, #0e1214 0%, #000000 100%);
-      color: #eef4f6;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 24px;
-      gap: 14px;
-      transition: opacity 0.55s ease;
-    }
-    .screen.fade-out {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .screen.hidden {
-      display: none;
-    }
-
-    #open-page { z-index: 30; }
-    .greet-main {
-      font-family: 'Caveat', cursive;
-      font-size: clamp(32px, 7.5vw, 44px);
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      color: #f4d5a6;
-      text-shadow: 0 0 18px rgba(244, 213, 166, 0.35);
-      animation: fadeUp 0.65s ease forwards;
-    }
-    .greet-sub {
-      font-family: 'Indie Flower', cursive;
-      font-size: clamp(20px, 5vw, 28px);
-      font-weight: 400;
-      color: #e4e8ec;
-      opacity: 0;
-      animation: fadeUp 0.65s ease 0.25s forwards;
-    }
-    .go-btn {
-      margin-top: 24px;
-      width: 56px;
-      height: 56px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(244, 213, 166, 0.75);
-      background: rgba(244, 213, 166, 0.12);
-      color: #eef4f6;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 24px;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      opacity: 0;
-      animation: fadeUp 0.65s ease 0.5s forwards;
-      transition: background 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
-    }
-    .go-btn:hover, .go-btn:active {
-      background: rgba(244, 213, 166, 0.26);
-      box-shadow: 0 0 22px rgba(244, 213, 166, 0.4);
-      transform: scale(1.06);
-    }
-
-    @keyframes fadeUp {
-      from { opacity: 0; transform: translateY(14px); }
-      to { opacity: 1; transform: translateY(0); }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
     }
 
     .floating-hint {
@@ -123,30 +54,17 @@
   </style>
 </head>
 <body>
-  <!-- Opening Page -->
-  <div id="open-page" class="screen">
-    <div class="greet-main">Heyy Archanamadhuu</div>
-    <div class="greet-sub">How are youu?</div>
-    <button id="open-image-btn" class="go-btn" type="button" aria-label="Continue">&rarr;</button>
-  </div>
-
   <div id="stage-hint" class="floating-hint hidden">Touch me</div>
-
   <canvas id="c"></canvas>
 
   <script>
     const IMAGE_SRC = "black.png";
-    // 16:9 widescreen image stage
-    const ASPECT_RATIO = 16 / 9;
-    const MAX_DOTS = 240000;
+    const MAX_DOTS = 260000;
 
     const canvas = document.getElementById("c");
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
-    const openPage = document.getElementById("open-page");
-    const openImageBtn = document.getElementById("open-image-btn");
     const stageHint = document.getElementById("stage-hint");
 
-    let started = false;
     let ready = false;
     let dotCount = 0;
     let pointer = { x: -9999, y: -9999, active: false };
@@ -154,7 +72,7 @@
     let blasted = false;
     let blastTimeSec = -1;
 
-    let currentHintStage = 0;
+    let hintShown = false;
     let startTimeMs = 0;
     let elapsedSec = 0;
 
@@ -171,17 +89,6 @@
       stageHint.classList.remove("visible");
       stageHint.classList.add("hidden");
     }
-
-    openImageBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      if (started || !ready) return;
-      started = true;
-      openPage.classList.add("fade-out");
-      setTimeout(() => {
-        openPage.classList.add("hidden");
-      }, 450);
-      requestAnimationFrame(render);
-    });
 
     const vsSource = `
       attribute vec2 aStart;
@@ -283,9 +190,8 @@
           float starPulse = pow(max(0.0, sin(uTime * 2.2 + aSeed * 94.24)), 4.0);
           float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.995 + 0.04 * sin(uTime * 1.8 + aSeed * 62.83));
           float arrangedBoost = mix(1.0, 1.26, smoothM);
-          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.32);
-          sizeMult = mix(0.7, 0.78, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.25;
-          vColor = flowerCol;
+          vColor = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.32);
+          sizeMult = mix(0.75, 0.85, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.25;
           vAlpha = aDust > 0.5 ? clamp(0.6 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
 
           if (uPointerActive > 0.5) {
@@ -304,7 +210,7 @@
         );
 
         gl_Position = vec4(clip, 0.0, 1.0);
-        gl_PointSize = clamp(aSize * sizeMult, 1.05, 4.4);
+        gl_PointSize = clamp(aSize * sizeMult, 1.1, 4.6);
       }
     `;
 
@@ -374,10 +280,9 @@
 
     const img = new Image();
     img.src = IMAGE_SRC;
-    img.onload = buildParticles;
-    img.onerror = () => {
-      openImageBtn.textContent = "!";
-      openImageBtn.title = "Image not found";
+    img.onload = () => {
+      buildParticles();
+      requestAnimationFrame(render);
     };
 
     function buildParticles() {
@@ -391,25 +296,22 @@
       const natW = img.naturalWidth || img.width;
       const natH = img.naturalHeight || img.height;
 
-      // Fit a 16:9 frame inside the viewport and render the entire image inside it
-      let frameW = w * 0.94;
-      let frameH = frameW / ASPECT_RATIO;
-      if (frameH > h * 0.86) {
-        frameH = h * 0.86;
-        frameW = frameH * ASPECT_RATIO;
+      // Zoom / cover-fit the image across the entire screen (0,0 -> w,h) without stretching
+      const screenAspect = w / h;
+      const imgAspect = natW / natH;
+      let sxCrop = 0, syCrop = 0, sWidth = natW, sHeight = natH;
+      if (imgAspect > screenAspect) {
+        sWidth = natH * screenAspect;
+        sxCrop = (natW - sWidth) * 0.5;
+      } else {
+        sHeight = natW / screenAspect;
+        syCrop = (natH - sHeight) * 0.5;
       }
-      const frameX = (w - frameW) / 2;
-      const frameY = (h - frameH) / 2;
 
-      const fitScale = Math.min(frameW / natW, frameH / natH);
-      const drawW = natW * fitScale;
-      const drawH = natH * fitScale;
-      const startX = frameX + (frameW - drawW) / 2;
-      const startY = frameY + (frameH - drawH) / 2;
-
-      const sampleW = Math.min(540, Math.max(320, Math.round(drawW / 0.9)));
-      const stepPx = drawW / sampleW;
-      const sampleH = Math.max(180, Math.round(sampleW / (natW / natH)));
+      const sampleW = Math.min(580, Math.max(320, Math.round(w / 1.1)));
+      const stepX = w / sampleW;
+      const sampleH = Math.max(240, Math.round(sampleW / screenAspect));
+      const stepY = h / sampleH;
 
       const temp = document.createElement("canvas");
       temp.width = sampleW;
@@ -417,7 +319,7 @@
       const tctx = temp.getContext("2d");
       tctx.imageSmoothingEnabled = true;
       tctx.imageSmoothingQuality = "high";
-      tctx.drawImage(img, 0, 0, natW, natH, 0, 0, sampleW, sampleH);
+      tctx.drawImage(img, sxCrop, syCrop, sWidth, sHeight, 0, 0, sampleW, sampleH);
       const px = tctx.getImageData(0, 0, sampleW, sampleH).data;
 
       const lumMap = new Float32Array(sampleW * sampleH);
@@ -448,8 +350,8 @@
           const keepProb = edge > 0.18 ? 1.0 : lum > 0.42 ? 0.99 : lum > 0.18 ? 0.92 : lum > 0.07 ? 0.8 : 0.64;
           if (Math.random() > keepProb) continue;
 
-          const jx = (Math.random() - 0.5) * stepPx * 0.25;
-          const jy = (Math.random() - 0.5) * stepPx * 0.25;
+          const jx = (Math.random() - 0.5) * stepX * 0.25;
+          const jy = (Math.random() - 0.5) * stepY * 0.25;
 
           const avg = (rRaw + gRaw + bRaw) / 3;
           const satGain = 1.48;
@@ -459,21 +361,21 @@
           const b = Math.min(1, (avg + (bRaw - avg) * satGain) * brightGain + 0.02);
 
           points.push({
-            x: startX + (x + 0.5) * stepPx + jx,
-            y: startY + (y + 0.5) * stepPx + jy,
+            x: (x + 0.5) * stepX + jx,
+            y: (y + 0.5) * stepY + jy,
             r,
             g,
             b,
             isDust: 0.0,
-            size: (1.0 + lum * 0.7 + edge * 0.35) * dpr
+            size: (1.05 + lum * 0.72 + edge * 0.35) * dpr
           });
 
           if ((edge > 0.25 || lum > 0.4) && Math.random() < 0.02) {
             const ang = Math.random() * Math.PI * 2;
-            const dist = stepPx * (1.6 + Math.random() * 7.0);
-            const dx = startX + (x + 0.5) * stepPx + Math.cos(ang) * dist;
-            const dy = startY + (y + 0.5) * stepPx + Math.sin(ang) * dist;
-            if (dx >= startX && dx <= startX + drawW && dy >= startY && dy <= startY + drawH) {
+            const dist = Math.max(stepX, stepY) * (1.6 + Math.random() * 7.0);
+            const dx = (x + 0.5) * stepX + Math.cos(ang) * dist;
+            const dy = (y + 0.5) * stepY + Math.sin(ang) * dist;
+            if (dx >= 0 && dx <= w && dy >= 0 && dy <= h) {
               const huePick = i % 3;
               const dr = huePick === 0 ? 1.0 : huePick === 1 ? 1.0 : 0.95;
               const dg = huePick === 0 ? 0.85 : huePick === 1 ? 0.68 : 0.92;
@@ -576,8 +478,8 @@
       gl.clearColor(0.0, 0.0, 0.0, 1.0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      if (!blasted && currentHintStage < 1 && elapsedSec > GATHER_END_SEC * 0.7) {
-        currentHintStage = 1;
+      if (!blasted && !hintShown && elapsedSec > GATHER_END_SEC * 0.7) {
+        hintShown = true;
         showHint();
       }
 
@@ -602,7 +504,7 @@
     }
 
     function handleCanvasTouch(e) {
-      if (!started || blasted) return;
+      if (!ready || blasted) return;
       const cx = window.innerWidth * 0.5;
       const cy = window.innerHeight * 0.5;
       const hitRadius = Math.min(window.innerWidth, window.innerHeight) * 0.46;
@@ -620,12 +522,11 @@
     }
 
     window.addEventListener("pointerdown", (e) => {
-      if (!started) return;
       updatePointer(e);
       handleCanvasTouch(e);
     });
     window.addEventListener("pointermove", (e) => {
-      if (started) updatePointer(e);
+      updatePointer(e);
     });
     window.addEventListener("pointerup", () => { pointer.active = false; });
     window.addEventListener("pointercancel", () => { pointer.active = false; });
