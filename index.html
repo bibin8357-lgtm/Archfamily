@@ -138,7 +138,7 @@
     const IMAGE_SRC = "black.png";
     const VOW_LINE = "I will love you until these flowers destroy";
     const NAME_LINE = "Archanamadhu";
-    const MAX_DOTS = 220000;
+    const MAX_DOTS = 320000;
 
     const canvas = document.getElementById("c");
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
@@ -235,7 +235,7 @@
         float radialDist = length(vec2(x1, y2)) / max(1.0, uSphereRadius);
         float rimGlow = pow(clamp(radialDist, 0.0, 1.0), 3.0) * 0.45;
 
-        vec3 richColor = boostColor(aColor, 1.5, 1.36);
+        vec3 richColor = boostColor(aColor, 1.52, 1.38);
 
         vec2 pos;
         float sizeMult = 1.0;
@@ -275,19 +275,19 @@
 
           vec2 flowerPos = mix(blastedPos, aTarget, smoothM);
 
-          float swirlStrength = sin(mProg * 3.14159) * 16.0 * (0.35 + 0.65 * aSeed);
+          float swirlStrength = sin(mProg * 3.14159) * 14.0 * (0.35 + 0.65 * aSeed);
           vec2 tangent = vec2(-blastDir.y, blastDir.x);
-          flowerPos += tangent * swirlStrength * 0.22;
+          flowerPos += tangent * swirlStrength * 0.2;
 
           if (aDust > 0.5) {
             float floatAngle = uTime * 1.1 + aSeed * 62.83;
-            flowerPos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.5 * smoothM);
+            flowerPos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.2 * smoothM);
           }
 
           float starPulse = pow(max(0.0, sin(uTime * 2.2 + aSeed * 94.24)), 4.0);
-          float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.99 + 0.06 * sin(uTime * 1.8 + aSeed * 62.83));
-          float arrangedBoost = mix(1.0, 1.25, smoothM);
-          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.35);
+          float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.995 + 0.04 * sin(uTime * 1.8 + aSeed * 62.83));
+          float arrangedBoost = mix(1.0, 1.26, smoothM);
+          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.32);
           float flowerAlpha = aDust > 0.5 ? clamp(0.6 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
 
           if (uTextMorphTime >= 0.0) {
@@ -314,12 +314,12 @@
             vec3 warmGold = mix(vec3(1.0, 0.85, 0.54), vec3(1.0, 0.72, 0.78), fract(aSeed * 7.13) * 0.3) * (1.42 * glowPulse);
 
             vColor = mix(flowerCol, warmGold, smoothF);
-            sizeMult = mix(mix(0.76, 0.84, smoothM), 1.15 * glowPulse, smoothF);
+            sizeMult = mix(mix(0.64, 0.72, smoothM), 1.18 * glowPulse, smoothF);
             vAlpha = mix(flowerAlpha, 1.0, smoothF);
           } else {
             pos = flowerPos;
             vColor = flowerCol;
-            sizeMult = mix(0.76, 0.84, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.28;
+            sizeMult = mix(0.64, 0.72, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.25;
             vAlpha = flowerAlpha;
           }
 
@@ -339,7 +339,7 @@
         );
 
         gl_Position = vec4(clip, 0.0, 1.0);
-        gl_PointSize = clamp(aSize * sizeMult, 1.15, 4.8);
+        gl_PointSize = clamp(aSize * sizeMult, 1.0, 4.2);
       }
     `;
 
@@ -352,9 +352,9 @@
         vec2 coord = gl_PointCoord - vec2(0.5);
         float d = length(coord) * 2.0;
         if (d > 1.0) discard;
-        float core = smoothstep(1.0, 0.18, d);
-        float halo = pow(max(0.0, 1.0 - d), 2.0) * 0.28;
-        gl_FragColor = vec4(vColor * (0.98 + 0.3 * core + halo), clamp(vAlpha * (core + halo * 0.4), 0.0, 1.0));
+        float core = smoothstep(1.0, 0.24, d);
+        float halo = pow(max(0.0, 1.0 - d), 2.4) * 0.2;
+        gl_FragColor = vec4(vColor * (1.0 + 0.26 * core + halo), clamp(vAlpha * (core + halo * 0.35), 0.0, 1.0));
       }
     `;
 
@@ -459,8 +459,8 @@
         for (let x = 0; x < tCanvas.width; x += 2) {
           if (data[(y * tCanvas.width + x) * 4 + 3] > 110) {
             coords.push({
-              x: x + (Math.random() - 0.5) * 1.1,
-              y: y + (Math.random() - 0.5) * 1.1
+              x: x + (Math.random() - 0.5) * 0.9,
+              y: y + (Math.random() - 0.5) * 0.9
             });
           }
         }
@@ -497,10 +497,10 @@
       const startX = (w - drawW) / 2;
       const startY = (h - drawH) / 2;
 
-      // High-resolution sampling grid so fine flower textures and edges are clearly visible
-      const sampleW = Math.min(480, Math.max(300, Math.round(drawW / 1.05)));
+      // Ultra-tight sub-pixel grid for maximum sharpness and petal/vein definition
+      const sampleW = Math.min(620, Math.max(380, Math.round(drawW / 0.8)));
       const stepPx = drawW / sampleW;
-      const sampleH = Math.max(220, Math.round(sampleW / imgAspect));
+      const sampleH = Math.max(280, Math.round(sampleW / imgAspect));
 
       const temp = document.createElement("canvas");
       temp.width = sampleW;
@@ -531,20 +531,21 @@
           if (x > 0 && x < sampleW - 1 && y > 0 && y < sampleH - 1) {
             const gx = lumMap[i + 1] - lumMap[i - 1];
             const gy = lumMap[i + sampleW] - lumMap[i - sampleW];
-            edge = Math.min(1, Math.hypot(gx, gy) * 2.6);
+            edge = Math.min(1, Math.hypot(gx, gy) * 2.8);
           }
 
-          if (lum < 0.02 && edge < 0.08) continue;
+          if (lum < 0.018 && edge < 0.07) continue;
 
-          const keepProb = edge > 0.2 ? 1.0 : lum > 0.45 ? 0.98 : lum > 0.2 ? 0.9 : lum > 0.08 ? 0.78 : 0.62;
+          const keepProb = edge > 0.16 ? 1.0 : lum > 0.4 ? 0.99 : lum > 0.18 ? 0.93 : lum > 0.07 ? 0.82 : 0.66;
           if (Math.random() > keepProb) continue;
 
-          const jx = (Math.random() - 0.5) * stepPx * 0.45;
-          const jy = (Math.random() - 0.5) * stepPx * 0.45;
+          // Minimal jitter so particles lock tightly onto the exact image pixel grid
+          const jx = (Math.random() - 0.5) * stepPx * 0.22;
+          const jy = (Math.random() - 0.5) * stepPx * 0.22;
 
           const avg = (rRaw + gRaw + bRaw) / 3;
-          const satGain = 1.45;
-          const brightGain = lum < 0.2 ? 1.82 : 1.32;
+          const satGain = 1.48;
+          const brightGain = lum < 0.2 ? 1.85 : 1.34;
           const r = Math.min(1, (avg + (rRaw - avg) * satGain) * brightGain + 0.04);
           const g = Math.min(1, (avg + (gRaw - avg) * satGain) * brightGain + 0.03);
           const b = Math.min(1, (avg + (bRaw - avg) * satGain) * brightGain + 0.02);
@@ -556,12 +557,12 @@
             g,
             b,
             isDust: 0.0,
-            size: (1.15 + lum * 0.8 + edge * 0.35) * dpr
+            size: (0.95 + lum * 0.65 + edge * 0.35) * dpr
           });
 
-          if ((edge > 0.25 || lum > 0.38) && Math.random() < 0.025) {
+          if ((edge > 0.28 || lum > 0.42) && Math.random() < 0.018) {
             const ang = Math.random() * Math.PI * 2;
-            const dist = stepPx * (1.8 + Math.random() * 8.0);
+            const dist = stepPx * (1.5 + Math.random() * 6.5);
             const dx = startX + (x + 0.5) * stepPx + Math.cos(ang) * dist;
             const dy = startY + (y + 0.5) * stepPx + Math.sin(ang) * dist;
             if (dx >= startX && dx <= startX + drawW && dy >= startY && dy <= startY + drawH) {
@@ -576,7 +577,7 @@
                 g: dg,
                 b: db,
                 isDust: 1.0,
-                size: (1.2 + Math.random() * 0.85) * dpr
+                size: (1.05 + Math.random() * 0.75) * dpr
               });
             }
           }
@@ -616,8 +617,8 @@
         targetArr[i * 2] = p.x * dpr;
         targetArr[i * 2 + 1] = p.y * dpr;
 
-        textTargetArr[i * 2] = (tc.x + (Math.random() - 0.5) * 1.1) * dpr;
-        textTargetArr[i * 2 + 1] = (tc.y + (Math.random() - 0.5) * 1.1) * dpr;
+        textTargetArr[i * 2] = (tc.x + (Math.random() - 0.5) * 0.9) * dpr;
+        textTargetArr[i * 2 + 1] = (tc.y + (Math.random() - 0.5) * 0.9) * dpr;
 
         const side = i % 4;
         let sx, sy;
