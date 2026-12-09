@@ -136,9 +136,9 @@
 
   <script>
     const IMAGE_SRC = "black.png";
-    // 16:9 widescreen frame holding the entire image without cropping
-    const ASPECT_RATIO = 16 / 9;
-    const MAX_DOTS = 240000;
+    const VOW_LINE = "I will love you until these flowers destroy";
+    const NAME_LINE = "Archanamadhu";
+    const MAX_DOTS = 220000;
 
     const canvas = document.getElementById("c");
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
@@ -153,6 +153,8 @@
 
     let blasted = false;
     let blastTimeSec = -1;
+    let textMorphed = false;
+    let textMorphTimeSec = -1;
 
     let currentHintStage = 0;
     let startTimeMs = 0;
@@ -187,6 +189,7 @@
       attribute vec2 aStart;
       attribute vec3 aSphere;
       attribute vec2 aTarget;
+      attribute vec2 aTextTarget;
       attribute vec3 aColor;
       attribute float aDust;
       attribute float aSeed;
@@ -196,6 +199,7 @@
       uniform float uTime;
       uniform float uGatherEnd;
       uniform float uBlastTime;
+      uniform float uTextMorphTime;
       uniform float uRotY;
       uniform float uTiltX;
       uniform float uSphereRadius;
@@ -269,24 +273,55 @@
           float blastReach = max(uRes.x, uRes.y) * (0.42 + 0.68 * aSeed);
           vec2 blastedPos = spherePos + blastDir * (blastReach * slowStartFastBlast * (1.0 - smoothM));
 
-          pos = mix(blastedPos, aTarget, smoothM);
+          vec2 flowerPos = mix(blastedPos, aTarget, smoothM);
 
-          float swirlStrength = sin(mProg * 3.14159) * 14.0 * (0.35 + 0.65 * aSeed);
+          float swirlStrength = sin(mProg * 3.14159) * 16.0 * (0.35 + 0.65 * aSeed);
           vec2 tangent = vec2(-blastDir.y, blastDir.x);
-          pos += tangent * swirlStrength * 0.2;
+          flowerPos += tangent * swirlStrength * 0.22;
 
           if (aDust > 0.5) {
             float floatAngle = uTime * 1.1 + aSeed * 62.83;
-            pos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.2 * smoothM);
+            flowerPos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.5 * smoothM);
           }
 
           float starPulse = pow(max(0.0, sin(uTime * 2.2 + aSeed * 94.24)), 4.0);
-          float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.995 + 0.04 * sin(uTime * 1.8 + aSeed * 62.83));
-          float arrangedBoost = mix(1.0, 1.26, smoothM);
-          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.32);
-          sizeMult = mix(0.7, 0.78, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.25;
-          vColor = flowerCol;
-          vAlpha = aDust > 0.5 ? clamp(0.6 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
+          float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.99 + 0.06 * sin(uTime * 1.8 + aSeed * 62.83));
+          float arrangedBoost = mix(1.0, 1.25, smoothM);
+          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.35);
+          float flowerAlpha = aDust > 0.5 ? clamp(0.6 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
+
+          if (uTextMorphTime >= 0.0) {
+            float sinceText = max(0.0, uTime - uTextMorphTime);
+            float blowDur = 1.65;
+            float formStart = 1.25;
+            float formDur = 2.45 + aSeed * 0.55;
+
+            float blowProg = clamp(sinceText / blowDur, 0.0, 1.0);
+            float slowBlowEase = blowProg * blowProg * (3.0 - 2.0 * blowProg);
+            float fullScreenRadius = length(uRes) * (0.48 + 0.36 * aSeed);
+
+            float formProg = clamp((sinceText - formStart) / formDur, 0.0, 1.0);
+            float smoothF = formProg * formProg * (3.0 - 2.0 * formProg);
+
+            vec2 outDir = normalize(flowerPos - center + vec2(cos(aSeed * 62.8318), sin(aSeed * 62.8318)) * 24.0);
+            vec2 blownFullPos = flowerPos + outDir * (fullScreenRadius * slowBlowEase) * (1.0 - smoothF);
+
+            float driftSwirl = sin(blowProg * 3.14159) * 34.0 * (1.0 - smoothF);
+            vec2 perp = vec2(-outDir.y, outDir.x);
+            pos = mix(blownFullPos, aTextTarget, smoothF) + perp * driftSwirl * 0.35;
+
+            float glowPulse = 0.88 + 0.32 * sin(uTime * 3.0 - aTextTarget.x * 0.008 + aSeed * 6.28);
+            vec3 warmGold = mix(vec3(1.0, 0.85, 0.54), vec3(1.0, 0.72, 0.78), fract(aSeed * 7.13) * 0.3) * (1.42 * glowPulse);
+
+            vColor = mix(flowerCol, warmGold, smoothF);
+            sizeMult = mix(mix(0.76, 0.84, smoothM), 1.15 * glowPulse, smoothF);
+            vAlpha = mix(flowerAlpha, 1.0, smoothF);
+          } else {
+            pos = flowerPos;
+            vColor = flowerCol;
+            sizeMult = mix(0.76, 0.84, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.28;
+            vAlpha = flowerAlpha;
+          }
 
           if (uPointerActive > 0.5) {
             vec2 diff = pos - uPointer;
@@ -304,7 +339,7 @@
         );
 
         gl_Position = vec4(clip, 0.0, 1.0);
-        gl_PointSize = clamp(aSize * sizeMult, 1.05, 4.4);
+        gl_PointSize = clamp(aSize * sizeMult, 1.15, 4.8);
       }
     `;
 
@@ -317,9 +352,9 @@
         vec2 coord = gl_PointCoord - vec2(0.5);
         float d = length(coord) * 2.0;
         if (d > 1.0) discard;
-        float core = smoothstep(1.0, 0.22, d);
-        float halo = pow(max(0.0, 1.0 - d), 2.2) * 0.22;
-        gl_FragColor = vec4(vColor * (1.0 + 0.28 * core + halo), clamp(vAlpha * (core + halo * 0.38), 0.0, 1.0));
+        float core = smoothstep(1.0, 0.18, d);
+        float halo = pow(max(0.0, 1.0 - d), 2.0) * 0.28;
+        gl_FragColor = vec4(vColor * (0.98 + 0.3 * core + halo), clamp(vAlpha * (core + halo * 0.4), 0.0, 1.0));
       }
     `;
 
@@ -340,6 +375,7 @@
       aStart: gl.getAttribLocation(prog, "aStart"),
       aSphere: gl.getAttribLocation(prog, "aSphere"),
       aTarget: gl.getAttribLocation(prog, "aTarget"),
+      aTextTarget: gl.getAttribLocation(prog, "aTextTarget"),
       aColor: gl.getAttribLocation(prog, "aColor"),
       aDust: gl.getAttribLocation(prog, "aDust"),
       aSeed: gl.getAttribLocation(prog, "aSeed"),
@@ -348,6 +384,7 @@
       uTime: gl.getUniformLocation(prog, "uTime"),
       uGatherEnd: gl.getUniformLocation(prog, "uGatherEnd"),
       uBlastTime: gl.getUniformLocation(prog, "uBlastTime"),
+      uTextMorphTime: gl.getUniformLocation(prog, "uTextMorphTime"),
       uRotY: gl.getUniformLocation(prog, "uRotY"),
       uTiltX: gl.getUniformLocation(prog, "uTiltX"),
       uSphereRadius: gl.getUniformLocation(prog, "uSphereRadius"),
@@ -359,6 +396,7 @@
       start: gl.createBuffer(),
       sphere: gl.createBuffer(),
       target: gl.createBuffer(),
+      textTarget: gl.createBuffer(),
       color: gl.createBuffer(),
       dust: gl.createBuffer(),
       seed: gl.createBuffer(),
@@ -370,6 +408,64 @@
       gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth) {
+      const words = text.split(/\s+/);
+      const lines = [];
+      let current = "";
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width <= maxWidth || !current) {
+          current = test;
+        } else {
+          lines.push(current);
+          current = word;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    function sampleTextPoints(w, h) {
+      const tCanvas = document.createElement("canvas");
+      tCanvas.width = Math.max(320, Math.floor(w));
+      tCanvas.height = Math.max(240, Math.floor(h));
+      const ctx = tCanvas.getContext("2d");
+
+      const cx = w * 0.5;
+      const nameFontSize = Math.min(64, Math.max(38, Math.floor(w * 0.105)));
+      const nameY = h * 0.36;
+
+      ctx.font = `700 ${nameFontSize}px 'Caveat', cursive`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(NAME_LINE, cx, nameY);
+
+      const vowFontSize = Math.min(40, Math.max(24, Math.floor(w * 0.062)));
+      ctx.font = `700 ${vowFontSize}px 'Caveat', cursive`;
+      const vowLines = wrapCanvasLines(ctx, VOW_LINE, w * 0.88);
+      const vowGap = vowFontSize * 1.42;
+      const vowStartY = nameY + nameFontSize * 1.55;
+
+      vowLines.forEach((line, idx) => {
+        ctx.fillText(line, cx, vowStartY + idx * vowGap);
+      });
+
+      const data = ctx.getImageData(0, 0, tCanvas.width, tCanvas.height).data;
+      const coords = [];
+      for (let y = 0; y < tCanvas.height; y += 2) {
+        for (let x = 0; x < tCanvas.width; x += 2) {
+          if (data[(y * tCanvas.width + x) * 4 + 3] > 110) {
+            coords.push({
+              x: x + (Math.random() - 0.5) * 1.1,
+              y: y + (Math.random() - 0.5) * 1.1
+            });
+          }
+        }
+      }
+      return coords;
     }
 
     const img = new Image();
@@ -390,27 +486,21 @@
 
       const natW = img.naturalWidth || img.width;
       const natH = img.naturalHeight || img.height;
+      const imgAspect = natW / natH;
 
-      // Fit a 16:9 frame inside the viewport
-      let frameW = w * 0.94;
-      let frameH = frameW / ASPECT_RATIO;
-      if (frameH > h * 0.86) {
-        frameH = h * 0.86;
-        frameW = frameH * ASPECT_RATIO;
+      let drawW = w * 0.92;
+      let drawH = drawW / imgAspect;
+      if (drawH > h * 0.85) {
+        drawH = h * 0.85;
+        drawW = drawH * imgAspect;
       }
-      const frameX = (w - frameW) / 2;
-      const frameY = (h - frameH) / 2;
+      const startX = (w - drawW) / 2;
+      const startY = (h - drawH) / 2;
 
-      // Fit the entire image (0..natW, 0..natH) inside the 16:9 frame without cropping
-      const fitScale = Math.min(frameW / natW, frameH / natH);
-      const drawW = natW * fitScale;
-      const drawH = natH * fitScale;
-      const startX = frameX + (frameW - drawW) / 2;
-      const startY = frameY + (frameH - drawH) / 2;
-
-      const sampleW = Math.min(540, Math.max(320, Math.round(drawW / 0.9)));
+      // High-resolution sampling grid so fine flower textures and edges are clearly visible
+      const sampleW = Math.min(480, Math.max(300, Math.round(drawW / 1.05)));
       const stepPx = drawW / sampleW;
-      const sampleH = Math.max(180, Math.round(sampleW / (natW / natH)));
+      const sampleH = Math.max(220, Math.round(sampleW / imgAspect));
 
       const temp = document.createElement("canvas");
       temp.width = sampleW;
@@ -441,20 +531,20 @@
           if (x > 0 && x < sampleW - 1 && y > 0 && y < sampleH - 1) {
             const gx = lumMap[i + 1] - lumMap[i - 1];
             const gy = lumMap[i + sampleW] - lumMap[i - sampleW];
-            edge = Math.min(1, Math.hypot(gx, gy) * 2.7);
+            edge = Math.min(1, Math.hypot(gx, gy) * 2.6);
           }
 
-          if (lum < 0.018 && edge < 0.07) continue;
+          if (lum < 0.02 && edge < 0.08) continue;
 
-          const keepProb = edge > 0.18 ? 1.0 : lum > 0.42 ? 0.99 : lum > 0.18 ? 0.92 : lum > 0.07 ? 0.8 : 0.64;
+          const keepProb = edge > 0.2 ? 1.0 : lum > 0.45 ? 0.98 : lum > 0.2 ? 0.9 : lum > 0.08 ? 0.78 : 0.62;
           if (Math.random() > keepProb) continue;
 
-          const jx = (Math.random() - 0.5) * stepPx * 0.25;
-          const jy = (Math.random() - 0.5) * stepPx * 0.25;
+          const jx = (Math.random() - 0.5) * stepPx * 0.45;
+          const jy = (Math.random() - 0.5) * stepPx * 0.45;
 
           const avg = (rRaw + gRaw + bRaw) / 3;
-          const satGain = 1.48;
-          const brightGain = lum < 0.2 ? 1.85 : 1.34;
+          const satGain = 1.45;
+          const brightGain = lum < 0.2 ? 1.82 : 1.32;
           const r = Math.min(1, (avg + (rRaw - avg) * satGain) * brightGain + 0.04);
           const g = Math.min(1, (avg + (gRaw - avg) * satGain) * brightGain + 0.03);
           const b = Math.min(1, (avg + (bRaw - avg) * satGain) * brightGain + 0.02);
@@ -466,12 +556,12 @@
             g,
             b,
             isDust: 0.0,
-            size: (1.0 + lum * 0.7 + edge * 0.35) * dpr
+            size: (1.15 + lum * 0.8 + edge * 0.35) * dpr
           });
 
-          if ((edge > 0.25 || lum > 0.4) && Math.random() < 0.02) {
+          if ((edge > 0.25 || lum > 0.38) && Math.random() < 0.025) {
             const ang = Math.random() * Math.PI * 2;
-            const dist = stepPx * (1.6 + Math.random() * 7.0);
+            const dist = stepPx * (1.8 + Math.random() * 8.0);
             const dx = startX + (x + 0.5) * stepPx + Math.cos(ang) * dist;
             const dy = startY + (y + 0.5) * stepPx + Math.sin(ang) * dist;
             if (dx >= startX && dx <= startX + drawW && dy >= startY && dy <= startY + drawH) {
@@ -486,7 +576,7 @@
                 g: dg,
                 b: db,
                 isDust: 1.0,
-                size: (1.1 + Math.random() * 0.8) * dpr
+                size: (1.2 + Math.random() * 0.85) * dpr
               });
             }
           }
@@ -505,9 +595,13 @@
       const count = selected.length;
       dotCount = count;
 
+      const textCoords = sampleTextPoints(w, h);
+      const tLen = Math.max(1, textCoords.length);
+
       const startArr = new Float32Array(count * 2);
       const sphereArr = new Float32Array(count * 3);
       const targetArr = new Float32Array(count * 2);
+      const textTargetArr = new Float32Array(count * 2);
       const colorArr = new Float32Array(count * 3);
       const dustArr = new Float32Array(count);
       const seedArr = new Float32Array(count);
@@ -517,9 +611,13 @@
 
       for (let i = 0; i < count; i++) {
         const p = selected[i];
+        const tc = textCoords[i % tLen];
 
         targetArr[i * 2] = p.x * dpr;
         targetArr[i * 2 + 1] = p.y * dpr;
+
+        textTargetArr[i * 2] = (tc.x + (Math.random() - 0.5) * 1.1) * dpr;
+        textTargetArr[i * 2 + 1] = (tc.y + (Math.random() - 0.5) * 1.1) * dpr;
 
         const side = i % 4;
         let sx, sy;
@@ -557,6 +655,7 @@
       uploadAttr(bufs.start, locs.aStart, 2, startArr);
       uploadAttr(bufs.sphere, locs.aSphere, 3, sphereArr);
       uploadAttr(bufs.target, locs.aTarget, 2, targetArr);
+      uploadAttr(bufs.textTarget, locs.aTextTarget, 2, textTargetArr);
       uploadAttr(bufs.color, locs.aColor, 3, colorArr);
       uploadAttr(bufs.dust, locs.aDust, 1, dustArr);
       uploadAttr(bufs.seed, locs.aSeed, 1, seedArr);
@@ -580,6 +679,9 @@
       if (!blasted && currentHintStage < 1 && elapsedSec > GATHER_END_SEC * 0.7) {
         currentHintStage = 1;
         showHint();
+      } else if (blasted && !textMorphed && currentHintStage < 2 && elapsedSec - blastTimeSec > 2.6) {
+        currentHintStage = 2;
+        showHint();
       }
 
       const dpr = getDpr();
@@ -591,6 +693,7 @@
       gl.uniform1f(locs.uTime, elapsedSec);
       gl.uniform1f(locs.uGatherEnd, GATHER_END_SEC);
       gl.uniform1f(locs.uBlastTime, blastTimeSec);
+      gl.uniform1f(locs.uTextMorphTime, textMorphTimeSec);
       gl.uniform1f(locs.uRotY, rotY);
       gl.uniform1f(locs.uTiltX, tiltX);
       gl.uniform1f(locs.uSphereRadius, sphereRadius);
@@ -603,13 +706,23 @@
     }
 
     function handleCanvasTouch(e) {
-      if (!started || blasted) return;
+      if (!started) return;
       const cx = window.innerWidth * 0.5;
       const cy = window.innerHeight * 0.5;
-      const hitRadius = Math.min(window.innerWidth, window.innerHeight) * 0.46;
-      if (Math.hypot(e.clientX - cx, e.clientY - cy) <= hitRadius) {
-        blasted = true;
-        blastTimeSec = elapsedSec;
+
+      if (!blasted) {
+        const hitRadius = Math.min(window.innerWidth, window.innerHeight) * 0.46;
+        if (Math.hypot(e.clientX - cx, e.clientY - cy) <= hitRadius) {
+          blasted = true;
+          blastTimeSec = elapsedSec;
+          hideHint();
+        }
+        return;
+      }
+
+      if (!textMorphed && elapsedSec - blastTimeSec > 1.8) {
+        textMorphed = true;
+        textMorphTimeSec = elapsedSec;
         hideHint();
       }
     }
