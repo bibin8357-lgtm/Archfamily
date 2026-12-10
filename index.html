@@ -136,7 +136,7 @@
 
   <script>
     const IMAGE_SRC = "black.png";
-    const MAX_DOTS = 240000;
+    const MAX_DOTS = 260000;
 
     const canvas = document.getElementById("c");
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
@@ -203,12 +203,6 @@
       varying vec3 vColor;
       varying float vAlpha;
 
-      vec3 boostColor(vec3 c, float satBoost, float brightBoost) {
-        float lum = dot(c, vec3(0.299, 0.587, 0.114));
-        vec3 sat = mix(vec3(lum), c, satBoost);
-        return clamp(sat * brightBoost, 0.0, 1.35);
-      }
-
       void main() {
         float gatherDelay = aSeed * 0.45;
 
@@ -227,9 +221,7 @@
 
         float frontLight = clamp((-z2 / max(1.0, uSphereRadius)) * 0.5 + 0.5, 0.0, 1.0);
         float radialDist = length(vec2(x1, y2)) / max(1.0, uSphereRadius);
-        float rimGlow = pow(clamp(radialDist, 0.0, 1.0), 3.0) * 0.45;
-
-        vec3 richColor = boostColor(aColor, 1.5, 1.36);
+        float rimGlow = pow(clamp(radialDist, 0.0, 1.0), 3.0) * 0.35;
 
         vec2 pos;
         float sizeMult = 1.0;
@@ -240,14 +232,14 @@
           pos = mix(aStart, spherePos, smoothG);
           sizeMult = mix(0.85, clamp(persp * (0.78 + frontLight * 0.42), 0.55, 1.35), smoothG);
 
-          float sphereGlow = 0.5 + frontLight * 1.1 + rimGlow;
-          vColor = richColor * sphereGlow;
+          float sphereGlow = 0.55 + frontLight * 1.05 + rimGlow;
+          vColor = clamp(aColor * sphereGlow, 0.0, 1.25);
           vAlpha = uTime < gatherDelay ? 0.0 : (0.35 + frontLight * 0.65);
         } else {
           float sinceBlast = max(0.0, uTime - uBlastTime);
           float blastDuration = 0.85;
           float settleStart = 0.55;
-          float settleDuration = 2.35 + aSeed * 0.55;
+          float settleDuration = 2.2 + aSeed * 0.45;
 
           float bProg = clamp(sinceBlast / blastDuration, 0.0, 1.0);
           float slowStartFastBlast = bProg < 0.35
@@ -269,22 +261,20 @@
 
           pos = mix(blastedPos, aTarget, smoothM);
 
-          float swirlStrength = sin(mProg * 3.14159) * 14.0 * (0.35 + 0.65 * aSeed);
+          float swirlStrength = sin(mProg * 3.14159) * 10.0 * (0.35 + 0.65 * aSeed);
           vec2 tangent = vec2(-blastDir.y, blastDir.x);
-          pos += tangent * swirlStrength * 0.2;
+          pos += tangent * swirlStrength * 0.15;
 
           if (aDust > 0.5) {
             float floatAngle = uTime * 1.1 + aSeed * 62.83;
-            pos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.2 * smoothM);
+            pos += vec2(cos(floatAngle), sin(floatAngle * 1.25)) * (2.0 * smoothM);
           }
 
           float starPulse = pow(max(0.0, sin(uTime * 2.2 + aSeed * 94.24)), 4.0);
-          float twinkle = aDust > 0.5 ? (0.85 + 0.5 * starPulse) : (0.995 + 0.04 * sin(uTime * 1.8 + aSeed * 62.83));
-          float arrangedBoost = mix(1.0, 1.26, smoothM);
-          vec3 flowerCol = richColor * arrangedBoost * twinkle + vec3(smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.32);
-          sizeMult = mix(0.7, 0.78, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.25;
-          vColor = flowerCol;
-          vAlpha = aDust > 0.5 ? clamp(0.6 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
+          float subtleSheen = aDust > 0.5 ? (0.85 + 0.45 * starPulse) : (0.98 + 0.03 * sin(uTime * 1.6 + aSeed * 62.83));
+          vColor = clamp(aColor * subtleSheen * mix(1.0, 1.14, smoothM), 0.0, 1.25);
+          sizeMult = mix(0.88, 0.96, smoothM) + smoothstep(0.2, 0.9, bProg) * (1.0 - smoothM) * 0.2;
+          vAlpha = aDust > 0.5 ? clamp(0.55 + 0.4 * starPulse, 0.0, 1.0) : 1.0;
 
           if (uPointerActive > 0.5) {
             vec2 diff = pos - uPointer;
@@ -302,7 +292,7 @@
         );
 
         gl_Position = vec4(clip, 0.0, 1.0);
-        gl_PointSize = clamp(aSize * sizeMult, 1.05, 4.4);
+        gl_PointSize = clamp(aSize * sizeMult, 1.2, 4.4);
       }
     `;
 
@@ -315,9 +305,9 @@
         vec2 coord = gl_PointCoord - vec2(0.5);
         float d = length(coord) * 2.0;
         if (d > 1.0) discard;
-        float core = smoothstep(1.0, 0.22, d);
-        float halo = pow(max(0.0, 1.0 - d), 2.2) * 0.22;
-        gl_FragColor = vec4(vColor * (1.0 + 0.28 * core + halo), clamp(vAlpha * (core + halo * 0.38), 0.0, 1.0));
+        float core = smoothstep(1.0, 0.28, d);
+        float halo = pow(max(0.0, 1.0 - d), 2.5) * 0.14;
+        gl_FragColor = vec4(vColor * (1.0 + 0.16 * core + halo), clamp(vAlpha * (core + halo * 0.3), 0.0, 1.0));
       }
     `;
 
@@ -370,6 +360,56 @@
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
     }
 
+    // Find tight bounding box of non-black content so subjects fill the frame cleanly without cropping
+    function getContentBounds(imgEl) {
+      const natW = imgEl.naturalWidth || imgEl.width;
+      const natH = imgEl.naturalHeight || imgEl.height;
+      const probeW = 256;
+      const probeH = Math.max(120, Math.round((natH / natW) * probeW));
+
+      const pCan = document.createElement("canvas");
+      pCan.width = probeW;
+      pCan.height = probeH;
+      const pCtx = pCan.getContext("2d");
+      pCtx.drawImage(imgEl, 0, 0, natW, natH, 0, 0, probeW, probeH);
+      const data = pCtx.getImageData(0, 0, probeW, probeH).data;
+
+      let minX = probeW, minY = probeH, maxX = 0, maxY = 0;
+      let found = false;
+
+      for (let y = 0; y < probeH; y++) {
+        for (let x = 0; x < probeW; x++) {
+          const idx = (y * probeW + x) * 4;
+          const maxCh = Math.max(data[idx], data[idx + 1], data[idx + 2]);
+          if (maxCh > 18 && data[idx + 3] > 20) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+            found = true;
+          }
+        }
+      }
+
+      if (!found) {
+        return { sx: 0, sy: 0, sw: natW, sh: natH };
+      }
+
+      const padX = Math.round((maxX - minX) * 0.04);
+      const padY = Math.round((maxY - minY) * 0.05);
+      const x0 = Math.max(0, minX - padX) / probeW;
+      const y0 = Math.max(0, minY - padY) / probeH;
+      const x1 = Math.min(probeW, maxX + padX) / probeW;
+      const y1 = Math.min(probeH, maxY + padY) / probeH;
+
+      return {
+        sx: x0 * natW,
+        sy: y0 * natH,
+        sw: Math.max(1, (x1 - x0) * natW),
+        sh: Math.max(1, (y1 - y0) * natH)
+      };
+    }
+
     const img = new Image();
     img.src = IMAGE_SRC;
     img.onload = buildParticles;
@@ -386,22 +426,21 @@
       canvas.height = Math.floor(h * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
 
-      const natW = img.naturalWidth || img.width;
-      const natH = img.naturalHeight || img.height;
-      const imgAspect = natW / natH;
+      const bounds = getContentBounds(img);
+      const cropAspect = bounds.sw / bounds.sh;
 
       let drawW = w * 0.94;
-      let drawH = drawW / imgAspect;
-      if (drawH > h * 0.88) {
-        drawH = h * 0.88;
-        drawW = drawH * imgAspect;
+      let drawH = drawW / cropAspect;
+      if (drawH > h * 0.86) {
+        drawH = h * 0.86;
+        drawW = drawH * cropAspect;
       }
       const startX = (w - drawW) / 2;
       const startY = (h - drawH) / 2;
 
-      const sampleW = Math.min(540, Math.max(320, Math.round(drawW / 0.9)));
+      const sampleW = Math.min(460, Math.max(260, Math.round(drawW / 1.1)));
       const stepPx = drawW / sampleW;
-      const sampleH = Math.max(180, Math.round(sampleW / imgAspect));
+      const sampleH = Math.max(180, Math.round(sampleW / cropAspect));
 
       const temp = document.createElement("canvas");
       temp.width = sampleW;
@@ -409,78 +448,35 @@
       const tctx = temp.getContext("2d");
       tctx.imageSmoothingEnabled = true;
       tctx.imageSmoothingQuality = "high";
-      tctx.drawImage(img, 0, 0, natW, natH, 0, 0, sampleW, sampleH);
+      tctx.drawImage(img, bounds.sx, bounds.sy, bounds.sw, bounds.sh, 0, 0, sampleW, sampleH);
       const px = tctx.getImageData(0, 0, sampleW, sampleH).data;
-
-      const lumMap = new Float32Array(sampleW * sampleH);
-      for (let i = 0; i < sampleW * sampleH; i++) {
-        const idx = i * 4;
-        lumMap[i] = (0.2126 * px[idx] + 0.7152 * px[idx + 1] + 0.0722 * px[idx + 2]) / 255;
-      }
 
       const points = [];
       for (let y = 0; y < sampleH; y++) {
         for (let x = 0; x < sampleW; x++) {
-          const i = y * sampleW + x;
-          const idx = i * 4;
+          const idx = (y * sampleW + x) * 4;
           const rRaw = px[idx] / 255;
           const gRaw = px[idx + 1] / 255;
           const bRaw = px[idx + 2] / 255;
-          const lum = lumMap[i];
+          const aRaw = px[idx + 3] / 255;
+          const lum = 0.2126 * rRaw + 0.7152 * gRaw + 0.0722 * bRaw;
 
-          let edge = 0;
-          if (x > 0 && x < sampleW - 1 && y > 0 && y < sampleH - 1) {
-            const gx = lumMap[i + 1] - lumMap[i - 1];
-            const gy = lumMap[i + sampleW] - lumMap[i - sampleW];
-            edge = Math.min(1, Math.hypot(gx, gy) * 2.7);
-          }
+          if (aRaw < 0.1 || lum < 0.03) continue;
 
-          if (lum < 0.018 && edge < 0.07) continue;
-
-          const keepProb = edge > 0.18 ? 1.0 : lum > 0.42 ? 0.99 : lum > 0.18 ? 0.92 : lum > 0.07 ? 0.8 : 0.64;
-          if (Math.random() > keepProb) continue;
-
-          const jx = (Math.random() - 0.5) * stepPx * 0.25;
-          const jy = (Math.random() - 0.5) * stepPx * 0.25;
-
-          const avg = (rRaw + gRaw + bRaw) / 3;
-          const satGain = 1.48;
-          const brightGain = lum < 0.2 ? 1.85 : 1.34;
-          const r = Math.min(1, (avg + (rRaw - avg) * satGain) * brightGain + 0.04);
-          const g = Math.min(1, (avg + (gRaw - avg) * satGain) * brightGain + 0.03);
-          const b = Math.min(1, (avg + (bRaw - avg) * satGain) * brightGain + 0.02);
+          // Gentle natural brightness lift without distorting skin or fabric colors
+          const r = Math.min(1, rRaw * 1.18 + 0.02);
+          const g = Math.min(1, gRaw * 1.16 + 0.02);
+          const b = Math.min(1, bRaw * 1.16 + 0.02);
 
           points.push({
-            x: startX + (x + 0.5) * stepPx + jx,
-            y: startY + (y + 0.5) * stepPx + jy,
+            x: startX + (x + 0.5) * stepPx,
+            y: startY + (y + 0.5) * stepPx,
             r,
             g,
             b,
             isDust: 0.0,
-            size: (1.0 + lum * 0.7 + edge * 0.35) * dpr
+            size: (1.25 + lum * 0.55) * dpr
           });
-
-          if ((edge > 0.25 || lum > 0.4) && Math.random() < 0.02) {
-            const ang = Math.random() * Math.PI * 2;
-            const dist = stepPx * (1.6 + Math.random() * 7.0);
-            const dx = startX + (x + 0.5) * stepPx + Math.cos(ang) * dist;
-            const dy = startY + (y + 0.5) * stepPx + Math.sin(ang) * dist;
-            if (dx >= startX && dx <= startX + drawW && dy >= startY && dy <= startY + drawH) {
-              const huePick = i % 3;
-              const dr = huePick === 0 ? 1.0 : huePick === 1 ? 1.0 : 0.95;
-              const dg = huePick === 0 ? 0.85 : huePick === 1 ? 0.68 : 0.92;
-              const db = huePick === 0 ? 0.45 : huePick === 1 ? 0.78 : 0.55;
-              points.push({
-                x: dx,
-                y: dy,
-                r: dr,
-                g: dg,
-                b: db,
-                isDust: 1.0,
-                size: (1.1 + Math.random() * 0.8) * dpr
-              });
-            }
-          }
         }
       }
 
