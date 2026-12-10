@@ -136,7 +136,9 @@
 
   <script>
     const IMAGE_SRC = "black.png";
-    const MAX_DOTS = 260000;
+    // Options for initial 3D shape: "heart" | "torus" | "star"
+    const SHAPE_TYPE = "heart";
+    const MAX_DOTS = 240000;
 
     const canvas = document.getElementById("c");
     const gl = canvas.getContext("webgl", { alpha: false, antialias: false });
@@ -183,7 +185,7 @@
 
     const vsSource = `
       attribute vec2 aStart;
-      attribute vec3 aSphere;
+      attribute vec3 aShape;
       attribute vec2 aTarget;
       attribute vec3 aColor;
       attribute float aDust;
@@ -196,7 +198,7 @@
       uniform float uBlastTime;
       uniform float uRotY;
       uniform float uTiltX;
-      uniform float uSphereRadius;
+      uniform float uShapeRadius;
       uniform vec2 uPointer;
       uniform float uPointerActive;
 
@@ -209,7 +211,7 @@
         float cy = cos(uRotY), sy = sin(uRotY);
         float cx = cos(uTiltX), sx = sin(uTiltX);
 
-        vec3 sp = aSphere * uSphereRadius;
+        vec3 sp = aShape * uShapeRadius;
         float x1 = sp.x * cy - sp.z * sy;
         float z1 = sp.x * sy + sp.z * cy;
         float y2 = sp.y * cx - z1 * sx;
@@ -217,10 +219,10 @@
 
         float fov = 980.0;
         float persp = fov / max(220.0, fov + z2);
-        vec2 spherePos = vec2(uRes.x * 0.5 + x1 * persp, uRes.y * 0.5 + y2 * persp);
+        vec2 shapePos = vec2(uRes.x * 0.5 + x1 * persp, uRes.y * 0.5 + y2 * persp);
 
-        float frontLight = clamp((-z2 / max(1.0, uSphereRadius)) * 0.5 + 0.5, 0.0, 1.0);
-        float radialDist = length(vec2(x1, y2)) / max(1.0, uSphereRadius);
+        float frontLight = clamp((-z2 / max(1.0, uShapeRadius)) * 0.5 + 0.5, 0.0, 1.0);
+        float radialDist = length(vec2(x1, y2)) / max(1.0, uShapeRadius);
         float rimGlow = pow(clamp(radialDist, 0.0, 1.0), 3.0) * 0.35;
 
         vec2 pos;
@@ -229,11 +231,11 @@
         if (uBlastTime < 0.0) {
           float gProg = clamp((uTime - gatherDelay) / max(0.05, uGatherEnd - gatherDelay), 0.0, 1.0);
           float smoothG = gProg * gProg * (3.0 - 2.0 * gProg);
-          pos = mix(aStart, spherePos, smoothG);
+          pos = mix(aStart, shapePos, smoothG);
           sizeMult = mix(0.85, clamp(persp * (0.78 + frontLight * 0.42), 0.55, 1.35), smoothG);
 
-          float sphereGlow = 0.55 + frontLight * 1.05 + rimGlow;
-          vColor = clamp(aColor * sphereGlow, 0.0, 1.25);
+          float shapeGlow = 0.55 + frontLight * 1.05 + rimGlow;
+          vColor = clamp(aColor * shapeGlow, 0.0, 1.25);
           vAlpha = uTime < gatherDelay ? 0.0 : (0.35 + frontLight * 0.65);
         } else {
           float sinceBlast = max(0.0, uTime - uBlastTime);
@@ -251,13 +253,13 @@
 
           vec2 center = uRes * 0.5;
           vec3 rotNormal = normalize(vec3(x1, y2, z2));
-          vec2 radial2D = length(spherePos - center) > 0.001
-            ? normalize(spherePos - center)
+          vec2 radial2D = length(shapePos - center) > 0.001
+            ? normalize(shapePos - center)
             : vec2(cos(aSeed * 62.83), sin(aSeed * 62.83));
           vec2 blastDir = normalize(mix(radial2D, rotNormal.xy, 0.65) + vec2(cos(aSeed * 125.66), sin(aSeed * 125.66)) * 0.3);
 
           float blastReach = max(uRes.x, uRes.y) * (0.42 + 0.68 * aSeed);
-          vec2 blastedPos = spherePos + blastDir * (blastReach * slowStartFastBlast * (1.0 - smoothM));
+          vec2 blastedPos = shapePos + blastDir * (blastReach * slowStartFastBlast * (1.0 - smoothM));
 
           pos = mix(blastedPos, aTarget, smoothM);
 
@@ -326,7 +328,7 @@
 
     const locs = {
       aStart: gl.getAttribLocation(prog, "aStart"),
-      aSphere: gl.getAttribLocation(prog, "aSphere"),
+      aShape: gl.getAttribLocation(prog, "aShape"),
       aTarget: gl.getAttribLocation(prog, "aTarget"),
       aColor: gl.getAttribLocation(prog, "aColor"),
       aDust: gl.getAttribLocation(prog, "aDust"),
@@ -338,14 +340,14 @@
       uBlastTime: gl.getUniformLocation(prog, "uBlastTime"),
       uRotY: gl.getUniformLocation(prog, "uRotY"),
       uTiltX: gl.getUniformLocation(prog, "uTiltX"),
-      uSphereRadius: gl.getUniformLocation(prog, "uSphereRadius"),
+      uShapeRadius: gl.getUniformLocation(prog, "uShapeRadius"),
       uPointer: gl.getUniformLocation(prog, "uPointer"),
       uPointerActive: gl.getUniformLocation(prog, "uPointerActive")
     };
 
     const bufs = {
       start: gl.createBuffer(),
-      sphere: gl.createBuffer(),
+      shape: gl.createBuffer(),
       target: gl.createBuffer(),
       color: gl.createBuffer(),
       dust: gl.createBuffer(),
@@ -360,7 +362,41 @@
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
     }
 
-    // Find tight bounding box of non-black content so subjects fill the frame cleanly without cropping
+    function computeShapeCoord(i, total, type) {
+      const t = (i / Math.max(1, total - 1)) * Math.PI * 2;
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      const u = ((i * goldenAngle) % (Math.PI * 2)) - Math.PI;
+      const v = (i / Math.max(1, total - 1)) * Math.PI * 2;
+
+      if (type === "torus") {
+        const majorR = 0.68;
+        const minorR = 0.28;
+        const x = (majorR + minorR * Math.cos(u)) * Math.cos(v);
+        const y = minorR * Math.sin(u);
+        const z = (majorR + minorR * Math.cos(u)) * Math.sin(v);
+        return [x, y, z];
+      }
+
+      if (type === "star") {
+        const spikes = 5;
+        const mod = (t * spikes) % (Math.PI * 2);
+        const rBase = 0.55 + 0.42 * Math.cos(t * spikes);
+        const thickness = 0.32 * Math.sin(u * 0.5);
+        const x = Math.cos(t) * rBase;
+        const y = -Math.sin(t) * rBase;
+        const z = thickness * (1.0 - 0.35 * Math.abs(Math.cos(mod * 0.5)));
+        return [x, y, z];
+      }
+
+      // Default: 3D Heart
+      const hx = 16 * Math.pow(Math.sin(v), 3);
+      const hy = -(13 * Math.cos(v) - 5 * Math.cos(2 * v) - 2 * Math.cos(3 * v) - Math.cos(4 * v));
+      const depthProfile = Math.sqrt(Math.max(0.08, 1 - Math.pow(Math.sin(v), 2)));
+      const z = Math.sin(u) * 5.2 * depthProfile;
+      const scale = 1 / 16.5;
+      return [hx * scale, hy * scale, z * scale];
+    }
+
     function getContentBounds(imgEl) {
       const natW = imgEl.naturalWidth || imgEl.width;
       const natH = imgEl.naturalHeight || imgEl.height;
@@ -463,7 +499,6 @@
 
           if (aRaw < 0.1 || lum < 0.03) continue;
 
-          // Gentle natural brightness lift without distorting skin or fabric colors
           const r = Math.min(1, rRaw * 1.18 + 0.02);
           const g = Math.min(1, gRaw * 1.16 + 0.02);
           const b = Math.min(1, bRaw * 1.16 + 0.02);
@@ -493,14 +528,12 @@
       dotCount = count;
 
       const startArr = new Float32Array(count * 2);
-      const sphereArr = new Float32Array(count * 3);
+      const shapeArr = new Float32Array(count * 3);
       const targetArr = new Float32Array(count * 2);
       const colorArr = new Float32Array(count * 3);
       const dustArr = new Float32Array(count);
       const seedArr = new Float32Array(count);
       const sizeArr = new Float32Array(count);
-
-      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
       for (let i = 0; i < count; i++) {
         const p = selected[i];
@@ -526,12 +559,10 @@
         startArr[i * 2] = sx * dpr;
         startArr[i * 2 + 1] = sy * dpr;
 
-        const syUnit = 1 - (i / Math.max(1, count - 1)) * 2;
-        const rAtY = Math.sqrt(Math.max(0, 1 - syUnit * syUnit));
-        const theta = goldenAngle * i;
-        sphereArr[i * 3] = Math.cos(theta) * rAtY;
-        sphereArr[i * 3 + 1] = syUnit;
-        sphereArr[i * 3 + 2] = Math.sin(theta) * rAtY;
+        const [shX, shY, shZ] = computeShapeCoord(i, count, SHAPE_TYPE);
+        shapeArr[i * 3] = shX;
+        shapeArr[i * 3 + 1] = shY;
+        shapeArr[i * 3 + 2] = shZ;
 
         colorArr[i * 3] = p.r;
         colorArr[i * 3 + 1] = p.g;
@@ -542,7 +573,7 @@
       }
 
       uploadAttr(bufs.start, locs.aStart, 2, startArr);
-      uploadAttr(bufs.sphere, locs.aSphere, 3, sphereArr);
+      uploadAttr(bufs.shape, locs.aShape, 3, shapeArr);
       uploadAttr(bufs.target, locs.aTarget, 2, targetArr);
       uploadAttr(bufs.color, locs.aColor, 3, colorArr);
       uploadAttr(bufs.dust, locs.aDust, 1, dustArr);
@@ -570,9 +601,9 @@
       }
 
       const dpr = getDpr();
-      const sphereRadius = Math.min(canvas.width, canvas.height) * 0.38;
+      const shapeRadius = Math.min(canvas.width, canvas.height) * 0.38;
       const rotY = elapsedSec * (blasted ? 0.35 : 1.05);
-      const tiltX = 0.34;
+      const tiltX = SHAPE_TYPE === "heart" ? 0.16 : 0.34;
 
       gl.uniform2f(locs.uRes, canvas.width, canvas.height);
       gl.uniform1f(locs.uTime, elapsedSec);
@@ -580,7 +611,7 @@
       gl.uniform1f(locs.uBlastTime, blastTimeSec);
       gl.uniform1f(locs.uRotY, rotY);
       gl.uniform1f(locs.uTiltX, tiltX);
-      gl.uniform1f(locs.uSphereRadius, sphereRadius);
+      gl.uniform1f(locs.uShapeRadius, shapeRadius);
       gl.uniform2f(locs.uPointer, pointer.x * dpr, pointer.y * dpr);
       gl.uniform1f(locs.uPointerActive, pointer.active ? 1.0 : 0.0);
 
