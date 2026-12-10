@@ -388,13 +388,26 @@
         return [x, y, z];
       }
 
-      // Default: 3D Heart
-      const hx = 16 * Math.pow(Math.sin(v), 3);
-      const hy = -(13 * Math.cos(v) - 5 * Math.cos(2 * v) - 2 * Math.cos(3 * v) - Math.cos(4 * v));
-      const depthProfile = Math.sqrt(Math.max(0.08, 1 - Math.pow(Math.sin(v), 2)));
-      const z = Math.sin(u) * 5.2 * depthProfile;
-      const scale = 1 / 16.5;
-      return [hx * scale, hy * scale, z * scale];
+      // Plump, rounded 3D heart with soft lobes and a rounded bottom curve
+      const sinV = Math.sin(v);
+      const cosV = Math.cos(v);
+      const rawX = 1.08 * sinV * (0.85 + 0.15 * Math.abs(cosV));
+      const topLobes = 0.42 * Math.pow(Math.abs(sinV), 0.75);
+      const softDip = 0.14 * Math.pow(Math.max(0, cosV), 2.0);
+      const bottomRound = -0.78 * Math.pow(Math.max(0, -cosV), 0.85);
+      const rawY = -(topLobes - softDip + bottomRound);
+
+      // Puffy 3D pillow depth that rounds off smoothly at edges
+      const radialPuff = Math.sqrt(Math.max(0.06, 1.0 - Math.min(0.94, rawX * rawX * 0.78 + rawY * rawY * 0.72)));
+      const rawZ = Math.sin(u) * 0.52 * radialPuff;
+
+      // Slight tilt matching the reference heart's angle
+      const tiltAngle = 0.28;
+      const cosT = Math.cos(tiltAngle);
+      const sinT = Math.sin(tiltAngle);
+      const x = rawX * cosT - rawY * sinT;
+      const y = rawX * sinT + rawY * cosT;
+      return [x * 0.92, y * 0.92, rawZ * 0.92];
     }
 
     function getContentBounds(imgEl) {
