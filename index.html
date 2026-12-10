@@ -232,11 +232,12 @@
           float gProg = clamp((uTime - gatherDelay) / max(0.05, uGatherEnd - gatherDelay), 0.0, 1.0);
           float smoothG = gProg * gProg * (3.0 - 2.0 * gProg);
           pos = mix(aStart, shapePos, smoothG);
-          sizeMult = mix(0.85, clamp(persp * (0.78 + frontLight * 0.42), 0.55, 1.35), smoothG);
+          // Larger, tightly-connected sphere dots so particles touch cleanly
+          sizeMult = mix(1.15, clamp(persp * (1.28 + frontLight * 0.48), 1.05, 2.05), smoothG);
 
-          float shapeGlow = 0.55 + frontLight * 1.05 + rimGlow;
+          float shapeGlow = 0.62 + frontLight * 1.02 + rimGlow;
           vColor = clamp(aColor * shapeGlow, 0.0, 1.25);
-          vAlpha = uTime < gatherDelay ? 0.0 : (0.35 + frontLight * 0.65);
+          vAlpha = uTime < gatherDelay ? 0.0 : (0.55 + frontLight * 0.45);
         } else {
           float sinceBlast = max(0.0, uTime - uBlastTime);
           float blastDuration = 0.85;
@@ -294,7 +295,7 @@
         );
 
         gl_Position = vec4(clip, 0.0, 1.0);
-        gl_PointSize = clamp(aSize * sizeMult, 1.2, 4.4);
+        gl_PointSize = clamp(aSize * sizeMult, 1.4, 6.4);
       }
     `;
 
@@ -307,9 +308,10 @@
         vec2 coord = gl_PointCoord - vec2(0.5);
         float d = length(coord) * 2.0;
         if (d > 1.0) discard;
-        float core = smoothstep(1.0, 0.28, d);
-        float halo = pow(max(0.0, 1.0 - d), 2.5) * 0.14;
-        gl_FragColor = vec4(vColor * (1.0 + 0.16 * core + halo), clamp(vAlpha * (core + halo * 0.3), 0.0, 1.0));
+        // Crisp filled edge so adjacent particles touch cleanly without gaps
+        float core = smoothstep(1.0, 0.52, d);
+        float halo = pow(max(0.0, 1.0 - d), 2.2) * 0.18;
+        gl_FragColor = vec4(vColor * (1.0 + 0.14 * core + halo), clamp(vAlpha * (core + halo * 0.35), 0.0, 1.0));
       }
     `;
 
@@ -409,8 +411,8 @@
         ];
       }
 
-      // Default: compact 3D sphere
-      const sphereScale = 0.62;
+      // Larger, dense 3D sphere
+      const sphereScale = 0.85;
       const syUnit = 1 - (i / Math.max(1, total - 1)) * 2;
       const rAtY = Math.sqrt(Math.max(0, 1 - syUnit * syUnit));
       const theta = goldenAngle * i;
@@ -625,7 +627,8 @@
       }
 
       const dpr = getDpr();
-      const shapeRadius = Math.min(canvas.width, canvas.height) * 0.26;
+      // Bigger sphere radius so it fills the center prominently
+      const shapeRadius = Math.min(canvas.width, canvas.height) * 0.34;
       const rotY = elapsedSec * (blasted ? 0.35 : 1.05);
       const tiltX = SHAPE_TYPE === "heart" ? 0.16 : 0.34;
 
